@@ -64,7 +64,7 @@ class ImageURLList:
             return default_ret
         return res_json['images']['large'][5:]
 
-    def get_item_url(self, page_url, type):
+    def get_item_url(self, page_url, type, collection_type='collect'):
         with self.pool_sema:
             logging.debug('Parsing %s', page_url)
             response = self.session.get(page_url)
@@ -131,16 +131,16 @@ class ImageURLList:
                     star_num = int(item[3])
                 self.item_url_list_page[page_idx].append({
                     'image_url': img_url,
-                    'marked_date': marked_time.strftime('%Y-%m-%d'),
+                    'marked_date': marked_time.strftime('%Y-%m-%d') if collection_type == 'collect' else '在看',
                     'title': item[2],
                     'link': 'https://bgm.tv' + item[1],
                     'star': star_num,
                     'type': type
                 })
 
-    def get_list_type(self, type):
+    def get_list_type(self, type, collection_type='collect'):
         list_url = "https://bgm.tv/%s/list/%s" % (type, self.user_id)
-        collect_url = list_url + '/collect'
+        collect_url = list_url + '/' + collection_type
         logging.info('Starting collect type of %s', type)
         logging.debug('collect_url=%s', collect_url)
 
@@ -173,7 +173,7 @@ class ImageURLList:
         thread_list = []
         for page_url in page_list:
             thread = Thread(target=self.get_item_url, kwargs={
-                            'page_url': page_url, 'type': type})
+                            'page_url': page_url, 'type': type, 'collection_type': collection_type})
             thread_list.append(thread)
             thread.start()
 
@@ -192,6 +192,7 @@ class ImageURLList:
                 self.get_list_type(type)
         else:
             self.get_list_type(self.type)
+            self.get_list_type(self.type, 'do')
 
         # print(self.item_url_list)
         logging.info('Finished getting item URLs. Got %s items',
@@ -206,7 +207,13 @@ class ReportGenerator:
 
         curr_month = '00'
         for image in image_url_list:
-            if image['marked_date'][5:7] != curr_month:
+            if image['marked_date'] == '在看':
+                if curr_month != '在看':
+                    image['label'] = '在看'
+                    curr_month = '在看'
+                else:
+                    image['label'] = 0
+            elif image['marked_date'][5:7] != curr_month:
                 image['label'] = int(image['marked_date'][5:7])
                 curr_month = image['marked_date'][5:7]
             else:
@@ -214,6 +221,9 @@ class ReportGenerator:
         curr_year = '0000'
         tmp_list = []
         for image in image_url_list:
+            if image['marked_date'] == '在看':
+                tmp_list.append(image)
+                continue
             if image['marked_date'][0:4] != curr_year:
                 if tmp_list:
                     self.image_url_list.append(tmp_list)

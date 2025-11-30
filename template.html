@@ -546,7 +546,7 @@
         <div class="item-box">
           {% if image['label'] != 0 %}
           <div class="item-month-label">
-            <span>{{image['label']}}</span>月
+            <span>{{image['label']}}</span>{{'' if image['label'] == '在看' else '月'}}
           </div>
           {% endif %}
 
